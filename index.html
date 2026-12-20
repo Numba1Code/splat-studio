@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Splat Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+:root{--bg:#12121a;--glass:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--tx:#f2f2f7;--mu:#9a9aae;--ac:#8f94ff;--ok:#6ee7b7;--er:#ff8a8a;--r:22px}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:var(--tx);background:var(--bg);height:100vh;display:flex;gap:10px;padding:10px;overflow:hidden}
+body::before,body::after{content:"";position:fixed;width:55vw;height:55vw;border-radius:50%;filter:blur(110px);opacity:.28;z-index:-1}
+body::before{background:#6d6ff0;top:-25vw;right:-10vw}body::after{background:#2bb5a0;bottom:-30vw;left:15vw;opacity:.18}
+aside{width:260px;flex:none;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px;backdrop-filter:blur(30px)}
+aside h1{font-size:17px;font-weight:650;padding:6px 8px 12px;letter-spacing:-.01em}
+.new{background:var(--ac);color:#12121a;border:0;border-radius:14px;padding:10px;font:inherit;font-weight:600;cursor:pointer;margin-bottom:8px}
+.tab{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;cursor:pointer;color:var(--mu)}
+.tab:hover{background:rgba(255,255,255,.05)}.tab.on{background:rgba(255,255,255,.1);color:var(--tx)}
+.tab span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ac);flex:none}
+.dot.done{background:var(--ok)}.dot.error,.dot.cancelled{background:var(--er)}.dot.running{animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.3}}
+main{flex:1;background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:40px;overflow:auto;display:flex;justify-content:center}
+.w{width:100%;max-width:640px;display:flex;flex-direction:column;gap:22px}
+h2{font-size:30px;font-weight:650;letter-spacing:-.02em}.mu{color:var(--mu)}
+.drop{border:1.5px dashed rgba(255,255,255,.22);border-radius:26px;padding:56px 20px;text-align:center;cursor:pointer;transition:.2s}
+.drop:hover,.drop.h{border-color:var(--ac);background:rgba(143,148,255,.08)}
+.drop b{display:block;font-size:18px;margin-bottom:4px}
+input[type=text]{width:100%;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--tx);font:inherit;outline:none}
+input[type=text]:focus{border-color:var(--ac)}
+.seg{display:flex;background:rgba(255,255,255,.07);border-radius:14px;padding:4px}
+.seg button{flex:1;border:0;background:none;color:var(--mu);padding:9px 6px;border-radius:11px;font:inherit;cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.14);color:var(--tx);font-weight:600}
+.hint{font-size:13px;color:var(--mu);margin-top:-12px}
+.btn{border:0;border-radius:16px;padding:14px;font:inherit;font-weight:600;cursor:pointer;background:var(--ac);color:#12121a}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.g{background:rgba(255,255,255,.1);color:var(--tx)}.btn.d{background:rgba(255,138,138,.15);color:var(--er)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1;white-space:nowrap}
+.steps{display:flex;gap:8px}
+.st{flex:1;padding:10px;border-radius:14px;background:rgba(255,255,255,.05);color:var(--mu);font-size:13px;text-align:center}
+.st.cur{background:rgba(143,148,255,.18);color:var(--tx)}.st.ok{color:var(--ok)}
+.bar{height:10px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--ok));border-radius:9px;transition:width .6s}
+.pct{font-size:54px;font-weight:300;letter-spacing:-.03em}
+details{background:rgba(0,0,0,.25);border-radius:16px;padding:12px 14px}
+summary{cursor:pointer;color:var(--mu)}
+pre{font:12px/1.5 ui-monospace,Consolas,monospace;color:#c8c8d8;white-space:pre-wrap;max-height:260px;overflow:auto;margin-top:10px}
+.err{color:var(--er)}
+.out{display:flex;flex-direction:column;gap:6px;padding:12px 8px 4px;border-top:1px solid var(--line);font-size:13px}
+.out b{font-weight:500;word-break:break-all}.out .btn{padding:9px;border-radius:12px}
+</style></head><body>
+<aside><h1>Splat Studio</h1><button class="new" id="nw">Nouveau splat</button><div id="list" style="flex:1;overflow:auto"></div>
+<div class="out"><span class="mu">Dossier de sortie</span><b id="dir" title="">…</b><button class="btn g" id="cd">Changer</button></div></aside>
+<main><div class="w" id="m"></div></main>
+<script>
+const $=s=>document.querySelector(s);
+const STEPS=['Images','Caméras','Entraînement','Export'];
+const PRE={rapide:['Rapide','1,5 image par seconde de vidéo, aperçu'],equilibre:['Équilibré','2,5 images/s, bon rendu'],max:['Qualité max','3,5 images/s, détails fins'],ultra:['Ultra','4 images/s, splatfacto-big, 50 000 itérations : le plus précis (compte 2 à 5 h pour 3 à 5 min de vidéo)']};
+const CAM={normal:'Téléphone / appareil photo',fisheye:'Grand-angle (GoPro…)'};
+const LBL={queued:'En attente',running:'En cours',done:'Terminé',error:'Échec',cancelled:'Annulé'};
+let cam='normal';try{cam=localStorage.getItem('cam')||'normal'}catch(e){}
+let jobs=[],sel='new',file=null,preset='equilibre',logOpen=false,busy=false,st='',du='';
+
+function side(){
+  $('#list').innerHTML=jobs.map(j=>`<div class="tab ${j.id===sel?'on':''}" data-id="${j.id}"><i class="dot ${j.status}"></i><span>${esc(j.name)}</span></div>`).join('');
+  document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{sel=t.dataset.id;side();main()});
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function main(){
+  if(sel==='new') return newView();
+  const j=jobs.find(x=>x.id===sel); if(!j){sel='new';return newView()}
+  const run=j.status==='running'||j.status==='queued', pct=Math.round(j.progress*100);
+  $('#m').innerHTML=`
+   <div><h2>${esc(j.name)}</h2><p class="mu">${LBL[j.status]} · ${PRE[j.preset][0]}</p></div>
+   <div class="steps">${STEPS.map((s,i)=>`<div class="st ${j.status==='done'||i<j.stage?'ok':i===j.stage&&run?'cur':''}">${s}</div>`).join('')}</div>
+   <div><div class="pct">${j.status==='done'?'100':pct}%</div><div class="bar"><i style="width:${j.status==='done'?100:pct}%"></i></div></div>
+   ${j.error?`<p class="err">${esc(j.error)}</p>`:''}
+   <div class="row">
+    ${j.status==='done'?`<a class="btn" style="text-align:center;text-decoration:none" href="/api/jobs/${j.id}/ply?clean=fort">Télécharger nettoyé</a>
+      <a class="btn g" style="text-align:center;text-decoration:none" href="/api/jobs/${j.id}/ply?clean=normal">Moins strict</a>
+      <a class="btn g" style="text-align:center;text-decoration:none" href="/api/jobs/${j.id}/ply">Brut</a>
+      <button class="btn g" onclick="window.open('https://supersplat.at/editor','_blank')">SuperSplat</button>`:''}
+    ${run?`<button class="btn d" id="cx">Annuler</button>`:`<button class="btn g" id="dl">Supprimer</button>`}
+    <button class="btn g" id="fo">Ouvrir le dossier</button></div>
+   ${j.status==='done'?'<p class="hint" style="margin-top:-8px">Nettoyé : supprime les points isolés autour de la scène (la « boule »), les très transparents et les énormes. Moins strict : garde plus de détails en périphérie. Brut : aucun nettoyage. Le premier clic prend quelques dizaines de secondes. SplatMatch (Blender) : choisis « Project folder » et donne-lui le dossier de ce projet (bouton Ouvrir le dossier).</p>':''}
+   <details id="lg" ${logOpen?'open':''}><summary>Journal</summary><pre>${esc(j.tail.join('\n'))}</pre></details>`;
+  $('#lg').ontoggle=e=>logOpen=e.target.open;
+  const p=$('#lg pre'); p.scrollTop=p.scrollHeight;
+  $('#fo').onclick=()=>fetch(`/api/jobs/${j.id}/folder`,{method:'POST'});
+  if($('#cx'))$('#cx').onclick=()=>fetch(`/api/jobs/${j.id}/cancel`,{method:'POST'});
+  if($('#dl'))$('#dl').onclick=async()=>{await fetch(`/api/jobs/${j.id}`,{method:'DELETE'});sel='new';poll()};
+}
+
+function newView(){
+  $('#m').innerHTML=`
+   <div><h2>Vidéo vers Gaussian Splat</h2><p class="mu">Filme le sujet en tournant autour, lentement, sans flou.</p></div>
+   <label class="drop" id="dz"><b id="fn">${file?esc(file.name):'Dépose une vidéo ici'}</b><span class="mu">${file?(file.size/1e6).toFixed(0)+' Mo':'ou clique pour choisir un fichier'}</span>
+     <input type="file" id="fi" accept="video/*" hidden></label>
+   <input type="text" id="nm" placeholder="Nom du projet" value="${file?esc(file.name.replace(/\.[^.]+$/,'')):''}">
+   <div class="row"><input type="text" id="st" placeholder="Début (s), optionnel" value="${st}" style="flex:1;min-width:0"><input type="text" id="du" placeholder="Durée (s), optionnel" value="${du}" style="flex:1;min-width:0"></div>
+   <div class="seg" id="cam">${Object.entries(CAM).map(([k,v])=>`<button data-c="${k}" class="${k===cam?'on':''}">${v}</button>`).join('')}</div>
+   <div class="seg" id="pre">${Object.entries(PRE).map(([k,v])=>`<button data-p="${k}" class="${k===preset?'on':''}">${v[0]}</button>`).join('')}</div>
+   <p class="hint">${PRE[preset][1]}</p>
+   <button class="btn" id="go" ${file&&!busy?'':'disabled'}>${busy?'Envoi…':'Créer le splat'}</button>`;
+  const dz=$('#dz'),set=f=>{if(f){file=f;newView()}};
+  $('#fi').onchange=e=>set(e.target.files[0]);
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add('h')};dz.ondragleave=()=>dz.classList.remove('h');
+  dz.ondrop=e=>{e.preventDefault();set(e.dataTransfer.files[0])};
+  document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{const n=$('#nm').value;st=$('#st').value;du=$('#du').value;
+    if(b.dataset.p)preset=b.dataset.p;else{cam=b.dataset.c;try{localStorage.setItem('cam',cam)}catch(e){}}newView();$('#nm').value=n});
+  $('#go').onclick=()=>{
+    const fd=new FormData();fd.append('file',file);fd.append('name',$('#nm').value);fd.append('preset',preset);fd.append('camera',cam);fd.append('start',$('#st').value);fd.append('duration',$('#du').value);
+    busy=true;const x=new XMLHttpRequest();x.open('POST','/api/jobs');
+    x.upload.onprogress=e=>{$('#go').textContent='Envoi… '+Math.round(e.loaded/e.total*100)+' %'};
+    x.onload=()=>{busy=false;file=null;st='';du='';sel=JSON.parse(x.responseText).id;poll()};
+    x.onerror=()=>{busy=false;newView()};x.send(fd);$('#go').disabled=true;
+  };
+}
+
+async function poll(){
+  try{jobs=await(await fetch('/api/jobs')).json()}catch(e){}
+  side(); if(sel!=='new')main();
+}
+$('#nw').onclick=()=>{sel='new';side();newView()};
+const showDir=s=>{$('#dir').textContent=s.data;$('#dir').title=s.data};
+fetch('/api/settings').then(r=>r.json()).then(showDir).catch(()=>{});
+$('#cd').onclick=async()=>{$('#cd').disabled=true;$('#cd').textContent='Choisis le dossier…';
+  try{showDir(await(await fetch('/api/settings/folder',{method:'POST'})).json())}catch(e){}
+  $('#cd').disabled=false;$('#cd').textContent='Changer'};
+poll();newView();setInterval(poll,2000);
+</script></body></html>

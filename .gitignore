@@ -1,0 +1,13 @@
+# Environnement Python et outils téléchargés par install.ps1
+.venv/
+__pycache__/
+tools/colmap/
+tools/vocab_tree.bin
+tools/winroots.pem
+tools/*.part
+
+# Données personnelles : projets et réglages
+SplatStudio/
+settings.json
+*.blend
+*.blend1

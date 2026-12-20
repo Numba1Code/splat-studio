@@ -1,0 +1,15 @@
+# Dépendances Python de Splat Studio (installées par install.ps1 dans .venv)
+# Versions testées sous Windows 11, Python 3.10, CUDA 11.8.
+#
+# Installées à part par install.ps1, car elles viennent d'index dédiés :
+#   torch==2.1.2 torchvision==0.16.2   -> https://download.pytorch.org/whl/cu118
+#   gsplat==1.4.0 (précompilé Windows) -> https://docs.gsplat.studio/whl/pt21cu118
+
+nerfstudio==1.1.5
+numpy==1.26.4
+scipy==1.15.3
+opencv-python==4.11.0.86
+ninja==1.13.2
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
