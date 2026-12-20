@@ -96,7 +96,7 @@ Le **dossier de sortie** se change en bas à gauche (bouton *Changer*).
 
 ## Avec SplatMatch (Blender)
 
-Chaque projet contient tout ce dont [SplatMatch](#) a besoin pour recaler exactement la vidéo réelle sur le splat :
+Chaque projet contient tout ce dont **SplatMatch** (addon Blender, bientôt disponible) a besoin pour recaler exactement la vidéo réelle sur le splat :
 modèle COLMAP, images, vidéo, splat, `dataparser_transforms.json` et **`frame_map.json`** (correspondance exacte image → frame vidéo).
 Dans Blender : SplatMatch → *Project folder* → choisis le dossier du projet (bouton **Ouvrir le dossier** dans Splat Studio).
 
