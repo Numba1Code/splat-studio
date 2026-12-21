@@ -126,4 +126,6 @@ $('#cd').onclick=async()=>{$('#cd').disabled=true;$('#cd').textContent='Choisis 
   try{showDir(await(await fetch('/api/settings/folder',{method:'POST'})).json())}catch(e){}
   $('#cd').disabled=false;$('#cd').textContent='Changer'};
 poll();newView();setInterval(poll,2000);
+// Edge met en pause les fenêtres en arrière-plan : actualiser dès qu'on revient dessus
+addEventListener('focus',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 </script></body></html>
