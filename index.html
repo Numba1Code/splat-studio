@@ -71,7 +71,7 @@ function main(){
   $('#m').innerHTML=`
    <div><h2>${esc(j.name)}</h2><p class="mu">${LBL[j.status]} · ${PRE[j.preset][0]}</p></div>
    <div class="steps">${STEPS.map((s,i)=>`<div class="st ${j.status==='done'||i<j.stage?'ok':i===j.stage&&run?'cur':''}">${s}</div>`).join('')}</div>
-   <div><div class="pct">${j.status==='done'?'100':pct}%</div><div class="bar"><i style="width:${j.status==='done'?100:pct}%"></i></div></div>
+   <div><div class="pct">${j.status==='done'?'100':pct}%</div><div class="bar"><i style="width:${j.status==='done'?100:pct}%"></i></div><p class="mu" id="tm" style="margin-top:8px"></p></div>
    ${j.error?`<p class="err">${esc(j.error)}</p>`:''}
    <div class="row">
     ${j.status==='done'?`<a class="btn" style="text-align:center;text-decoration:none" href="/api/jobs/${j.id}/ply?clean=fort">Télécharger nettoyé</a>
@@ -83,6 +83,7 @@ function main(){
    ${j.status==='done'?'<p class="hint" style="margin-top:-8px">Nettoyé : supprime les points isolés autour de la scène (la « boule »), les très transparents et les énormes. Moins strict : garde plus de détails en périphérie. Brut : aucun nettoyage. Le premier clic prend quelques dizaines de secondes. SplatMatch (Blender) : choisis « Project folder » et donne-lui le dossier de ce projet (bouton Ouvrir le dossier).</p>':''}
    <details id="lg" ${logOpen?'open':''}><summary>Journal</summary><pre>${esc(j.tail.join('\n'))}</pre></details>`;
   $('#lg').ontoggle=e=>logOpen=e.target.open;
+  timer();
   const p=$('#lg pre'); p.scrollTop=p.scrollHeight;
   $('#fo').onclick=()=>fetch(`/api/jobs/${j.id}/folder`,{method:'POST'});
   if($('#cx'))$('#cx').onclick=()=>fetch(`/api/jobs/${j.id}/cancel`,{method:'POST'});
@@ -114,6 +115,22 @@ function newView(){
     x.onerror=()=>{busy=false;newView()};x.send(fd);$('#go').disabled=true;
   };
 }
+
+// Chrono : temps écoulé, et temps restant pendant l'entraînement (estimation de nerfstudio)
+const hms=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+  return h?`${h} h ${String(m).padStart(2,'0')} min`:m?`${m} min ${String(s).padStart(2,'0')} s`:`${s} s`};
+function timer(){
+  const el=$('#tm'),j=jobs.find(x=>x.id===sel); if(!el||!j)return;
+  if(!j.started){el.textContent=j.status==='queued'?'En attente…':'';return}
+  const now=Date.now()/1000, end=j.ended||now;
+  let t=(j.status==='done'?'Durée totale : ':'Écoulé : ')+hms(end-j.started);
+  if(!j.ended&&j.status==='running'){
+    if(j.eta) t+=` · Reste environ ${hms(j.eta[0]-(now-j.eta[1])+60)}`;   // + ~1 min d'export
+    else if(j.stage<2) t+=' · Temps restant affiché au début de l\'entraînement';
+  }
+  el.textContent=t;
+}
+setInterval(timer,1000);
 
 async function poll(){
   try{jobs=await(await fetch('/api/jobs')).json()}catch(e){}

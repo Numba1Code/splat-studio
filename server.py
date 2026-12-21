@@ -306,13 +306,20 @@ def run(job):
             m = re.search(r"ERREUR : (.*)", line)
             if m: job["error"] = m.group(1)
             m = re.search(r"\((\d+(?:\.\d+)?)%\)", line)
-            if m and stage == 2: job["progress"] = lo + (hi - lo) * float(m.group(1)) / 100
+            if m and stage == 2:
+                job["progress"] = lo + (hi - lo) * float(m.group(1)) / 100
+                # temps restant estimé par nerfstudio (ex. « 1 h, 2 m, 3 s ») -> secondes, horodaté
+                t = re.search(r"\s((?:\d+ d, )?(?:\d+ h, )?(?:\d+ m, )?\d+ s)\s", line)
+                if t:
+                    sec = sum(int(v) * {"d": 86400, "h": 3600, "m": 60, "s": 1}[u] for v, u in re.findall(r"(\d+) ([dhms])", t.group(1)))
+                    job["eta"] = [sec, time.time()]
         p.wait()
         if job["status"] == "cancelled": raise RuntimeError("cancel")
         if p.returncode: raise RuntimeError(job["error"] or f"Étape échouée (code {p.returncode}). Voir le journal.")
         job["error"] = ""; job["progress"] = hi
+        if stage == 2: job["eta"] = None
     try:
-        job["status"] = "running"; job["error"] = ""
+        job["status"] = "running"; job["error"] = ""; job["started"] = time.time(); job["ended"] = None; job["eta"] = None
         go([sys.executable, "-u", str(HERE / "server.py"), "prep", str(d), str(rate), job.get("start", ""), job.get("duration", ""),
             job.get("camera", "fisheye")],
            0, 0.0, 0.25)
@@ -355,6 +362,7 @@ def run(job):
     except Exception as e:
         if job["status"] != "cancelled":
             job["status"] = "error"; job["error"] = job.get("error") or str(e)
+    job["ended"] = time.time(); job["eta"] = None
     log.close()
     save(job)
 
