@@ -79,6 +79,17 @@ def colmap_exe():
     raise SystemExit("ERREUR : COLMAP introuvable (relance install.bat).")
 
 
+def free_mem():
+    """Mémoire que Windows peut encore attribuer (RAM + fichier d'échange), en Go."""
+    import ctypes
+    class M(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+            (n, ctypes.c_ulonglong) for n in ("ram", "ram_free", "commit", "commit_free", "virt", "virt_free", "ext")]
+    m = M(); m.size = ctypes.sizeof(M)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.commit_free / 1e9
+
+
 def _count_frames(v):
     p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
                         "stream=nb_read_packets", "-of", "csv=p=0", str(v)], capture_output=True, text=True)
@@ -245,8 +256,18 @@ def prep(d, rate, start, dur, camera="fisheye"):
     sp = d / "proc" / "colmap" / "sparse"
     # beaucoup d'images : ajustement global un peu moins fréquent (2 à 3 fois plus rapide, précision quasi identique)
     speed = [(("Mapper.ba_global_images_ratio",), "1.3"), (("Mapper.ba_global_points_ratio",), "1.3")] if big else []
-    cm("mapper", "--database_path", DB, "--image_path", "proc/images", "--output_path", str(sp),
-       *flags(hmap, [(("Mapper.ba_global_function_tolerance",), "0.000001"), *speed]), tail=3)
+    # COLMAP peut planter au hasard (souvent faute de mémoire) alors que la vidéo est bonne : on relance,
+    # avec moins de threads (moins de mémoire), avant d'abandonner
+    for k, extra in enumerate(([], [(("Mapper.num_threads",), "4")], [(("Mapper.num_threads",), "2")])):
+        rc = cm("mapper", "--database_path", DB, "--image_path", "proc/images", "--output_path", str(sp),
+                *flags(hmap, [(("Mapper.ba_global_function_tolerance",), "0.000001"), *speed, *extra]), tail=3, check=False)
+        if not rc: break
+        print(f"COLMAP s'est arrêté de façon inattendue (code {rc}, mémoire libre : {free_mem():.1f} Go).", flush=True)
+        if k == 2:
+            raise SystemExit("ERREUR : COLMAP a planté 3 fois de suite, sans doute par manque de mémoire. "
+                             "Ferme les autres logiciels, libère de la place sur le disque C: et recommence.")
+        print("Nouvel essai automatique…", flush=True)
+        shutil.rmtree(sp, ignore_errors=True); sp.mkdir(exist_ok=True); time.sleep(3)
     BN, BEST = best_of(sp)
     if BN * 1.25 < NIMG:  # moins de 80 % : second essai avec une initialisation plus permissive
         print("Reconstruction partielle, second essai plus permissif…", flush=True)
